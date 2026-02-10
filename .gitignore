@@ -1,2 +1,7 @@
 *.swp
 .*
+*.img
+*.iso
+world.bin
+overlays
+
