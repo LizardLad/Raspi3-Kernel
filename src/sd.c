@@ -3,6 +3,7 @@
 #include "include/gpio.h"
 #include "include/sd.h"
 #include "include/delays.h"
+#include "include/printf.h"
 
 #define EMMC_ARG2           ((volatile uint32_t*)(MMIO_BASE+0x00300000))
 #define EMMC_BLKSIZECNT     ((volatile uint32_t*)(MMIO_BASE+0x00300004))
@@ -309,6 +310,7 @@ int sd_init()
 	cnt=10000; do{wait_usec(10);} while( (*EMMC_CONTROL1 & C1_SRST_HC) && cnt-- );
 	if(cnt<=0) {
 		uart_puts("ERROR: failed to reset EMMC\n");
+		printf("[ERROR] Failed to reset EMMC\n");
 		return SD_ERROR;
 	}
 	uart_puts("EMMC: reset OK\n");
@@ -320,10 +322,18 @@ int sd_init()
 	*EMMC_INT_MASK = 0xffffffff;
 	sd_scr[0]=sd_scr[1]=sd_rca=sd_err=0;
 	sd_cmd(CMD_GO_IDLE,0);
-	if(sd_err) return sd_err;
+	if(sd_err)
+	{
+		printf("[ERROR] It looks like the EMMC clock set failed\n");
+		return sd_err;
+	}
 
 	sd_cmd(CMD_SEND_IF_COND,0x000001AA);
-	if(sd_err) return sd_err;
+	if(sd_err)
+	{
+		printf("[ERROR] It looks like something else happened\n");
+		return sd_err;
+	}
 	cnt=6; r=0; while(!(r&ACMD41_CMD_COMPLETE) && cnt--) {
 		wait_cycles(400);
 		r=sd_cmd(CMD_SEND_OP_COND,ACMD41_ARG_HC);
@@ -339,11 +349,20 @@ int sd_init()
 		uart_send('\n');
 		if(sd_err!=SD_TIMEOUT && sd_err!=SD_OK ) {
 			uart_puts("ERROR: EMMC ACMD41 returned error\n");
+			printf("[ERROR] EMMC ACMD41 returned error\n");
 			return sd_err;
 		}
 	}
-	if(!(r&ACMD41_CMD_COMPLETE) || !cnt ) return SD_TIMEOUT;
-	if(!(r&ACMD41_VOLTAGE)) return SD_ERROR;
+	if(!(r&ACMD41_CMD_COMPLETE) || !cnt )
+	{
+		printf("[ERROR] SD TIMEOUT on line %d!\n", __LINE__);
+		return SD_TIMEOUT;
+	}
+	if(!(r&ACMD41_VOLTAGE))
+	{
+		printf("[ERROR] EMMC Voltage error!\n");
+		return SD_ERROR;
+	}
 	if(r&ACMD41_CMD_CCS) ccs=SCR_SUPP_CCS;
 
 	sd_cmd(CMD_ALL_SEND_CID,0);
@@ -353,18 +372,18 @@ int sd_init()
 	uart_hex(sd_rca>>32);
 	uart_hex(sd_rca);
 	uart_send('\n');
-	if(sd_err) return sd_err;
+	if(sd_err){printf("[ERROR] SD card error sd.c line 374\n"); return sd_err;}
 
 	if((r=sd_clk(25000000))) return r;
 
 	sd_cmd(CMD_CARD_SELECT,sd_rca);
-	if(sd_err) return sd_err;
+	if(sd_err){printf("[ERROR] SD card error sd.c line 379\n"); return sd_err;}
 
-	if(sd_status(SR_DAT_INHIBIT)) return SD_TIMEOUT;
+	if(sd_status(SR_DAT_INHIBIT)){printf("[ERROR] SD timeout on line %d\n", __LINE__); return SD_TIMEOUT;}
 	*EMMC_BLKSIZECNT = (1<<16) | 8;
 	sd_cmd(CMD_SEND_SCR,0);
-	if(sd_err) return sd_err;
-	if(sd_int(INT_READ_RDY)) return SD_TIMEOUT;
+	if(sd_err){printf("[ERROR] SD card error sd.c line 384\n"); return sd_err;}
+	if(sd_int(INT_READ_RDY)){printf("[ERROR] SD timout on line %d\n", __LINE__); return SD_TIMEOUT;}
 
 	r=0; cnt=100000; while(r<2 && cnt) {
 		if( *EMMC_STATUS & SR_READ_AVAILABLE )
@@ -372,10 +391,10 @@ int sd_init()
 		else
 			wait_usec(1);
 	}
-	if(r!=2) return SD_TIMEOUT;
+	if(r!=2){printf("[ERROR] SD Timout on line %d\n", __LINE__); return SD_TIMEOUT;}
 	if(sd_scr[0] & SCR_SD_BUS_WIDTH_4) {
 		sd_cmd(CMD_SET_BUS_WIDTH,sd_rca|2);
-		if(sd_err) return sd_err;
+		if(sd_err){printf("[ERROR] SD card error sd.c line 396\n"); return sd_err;}
 		*EMMC_CONTROL0 |= C0_HCTL_DWITDH;
 	}
 	// add software flag

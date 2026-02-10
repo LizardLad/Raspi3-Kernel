@@ -1,0 +1,4 @@
+raspi.iso filter=lfs diff=lfs merge=lfs -text
+build/kernel.elf filter=lfs diff=lfs merge=lfs -text
+build/main.o filter=lfs diff=lfs merge=lfs -text
+kernel8.img filter=lfs diff=lfs merge=lfs -text

@@ -18,12 +18,13 @@
 #include "include/interupts.h"
 #include "include/debug.h"
 #include "include/fat.h"
-#include "include/file.h"
-
+#include "include/sd.h"
+#include "include/file_utils.h"
+#include "include/load.h"
 #include "include/mbox_calls.h"
 #include "include/edid.h"
 
-INCLUDE_BINARY_FILE(believer, "src/audio/believer.bin", ".rodata.believer");
+INCLUDE_BINARY_FILE(voxel_world, "world.bin", ".rodata.world");
 
 //static uint32_t shader[18] = {  	// Vertex Color Shader
 //		0x958e0dbf, 0xd1724823,	/* mov r0, vary; mov r3.8d, 1.0 */
@@ -93,11 +94,93 @@ void main()
 	//core_execute(2, 2, &play_audio, (void *)&believer_start, (void *)&believer_end);
 
 	printf("[INFO] Core 0 made it this far\n");
+	
+	
+	
+	
+	
+	struct FILE_t real_file;	
+	struct FILE_t *file = &real_file;
+	strncpy(file->fn, "WORLD   BIN", 11);	
+	strncpy(file->access_mode, "rb", 2);
+	file->in_memory = 1;
+	file->starting_cluster = 0;
+	file->current_point = (uint8_t *)&voxel_world_start;
+	file->size = (uint8_t *)&voxel_world_end - file->current_point;
+	char test[512];
+	printf("File size %d\n", file->size);
+	int32_t SCX, SCY, SCZ, CX, CY, CZ;
+	get_world_dimentions_from_file(&SCX, &SCY, &SCZ, &CX, &CY, &CZ, file);
+	file->current_point = (uint8_t *)&voxel_world_start;
+	load_world(SCX, SCY, SCZ, CX, CY, CZ, file);	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	/*uint32_t cluster = 0;
+	//if(sd_init()==SD_OK)
+	//{
+		// read the master boot record and find our partition
+		if(fat_getpartition())
+		{
 
-	struct edid_data data;
-	memset(&data, 0, 128);
-	get_edid(&data);
-	print_three_letter_code(&data);
+			fat_listdirectory();
+
+			struct FILE_t file_real;
+			struct FILE_t *file = &file_real;
+			//file = fopen("LICENC~1BRO", "rb", file);
+			//if(!file)
+			//{
+			//	printf("[ERROR] Couldn't open file!\n");
+			//
+			//else
+			//{
+			//	//Let's print the licence or at least the first 512 chars
+			//	char test[512];
+			//	printf("file_info %d\n", (file->size));
+			//	printf("read %d bytes!\n", fread(test, 512, 1, file));
+			//	printf("%s\n", test);
+			//}
+			
+
+			//// find out file in root directory entries
+			//fat_listdirectory();
+			//cluster=fat_getcluster("LICENC~1BRO");
+			//if(cluster==0)
+			//{
+			//	printf("Using the Kernel\n");
+			//	cluster=fat_getcluster("KERNEL8 IMG");
+			//}
+			//else{printf("Using the licence\n");}
+			//if(cluster)
+			//{
+			//	// read into memory
+			//	printf("%s\n", fat_readfile(cluster));
+			//}
+
+		}
+		else
+		{
+			printf("FAT partition not found???\n");
+		}
+	}
+	else
+	{
+		printf("SD BAD");
+	}*/
+
+	//struct edid_data data;
+	//memset(&data, 0, 128);
+	//get_edid(&data);
+	//print_three_letter_code(&data);
 
 	// echo everything back
 	while(1) 

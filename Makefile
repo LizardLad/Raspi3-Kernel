@@ -43,4 +43,4 @@ run_gdb:
 	qemu-system-aarch64 -M raspi3 -kernel kernel8.img -drive file=raspi.iso,if=sd,format=raw -serial stdio -s -S
 
 run:
-	qemu-system-aarch64 -M raspi3 -kernel kernel8.img -drive file=raspi.iso,if=sd,format=raw -serial stdio
+	qemu-system-aarch64 -M raspi3 -kernel kernel8.img -drive file=image.iso,if=sd,format=raw 
